@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Penempatan Rak{% endblock %}
+{% block page_title %}Penempatan Rak{% endblock %}
+
+{% block content %}
+<section class="card">
+    <div class="card-head"><h2>Tempatkan Cucian ke Rak</h2></div>
+    <p class="hint">Hanya order yang sudah <strong>lolos pemeriksaan kualitas</strong> yang bisa ditempatkan. Rak yang penuh tidak bisa dipilih.</p>
+    <form action="/tambah_penempatan" method="POST">
+        <div class="form-grid">
+            <div class="form-group">
+                <label>ID Order</label>
+                <select name="id_order" required>
+                    <option value="">-- Pilih Order --</option>
+                    {% for o in pesanan %}
+                    <option value="{{ o.id_order }}">{{ o.id_order }} - {{ o.nama }} ({{ o.jumlah_item }} item)</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Rak Penyimpanan</label>
+                <select name="id_rak" required>
+                    <option value="">-- Pilih Rak --</option>
+                    {% for r in rak %}
+                    <option value="{{ r.id_rak }}" {% if r.penuh %}disabled{% endif %}>{{ r.kode_rak }} - terisi {{ r.terpakai }}/{{ r.kapasitas_rak }}{% if r.penuh %} (PENUH){% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Tanggal Penempatan</label>
+                <input type="date" name="tanggal_penempatan" value="{{ today }}" required>
+            </div>
+        </div>
+        <button type="submit" class="btn-block">Simpan Penempatan Rak</button>
+    </form>
+</section>
+
+<section class="card">
+    <div class="card-head">
+        <h2>Cucian di Rak &amp; Riwayat</h2>
+        <input type="search" class="search-input" placeholder="Cari penempatan..." data-filter="#tabel-penempatan">
+    </div>
+    <div class="table-wrapper">
+        <table id="tabel-penempatan">
+            <thead>
+                <tr>
+                    <th>ID Order</th>
+                    <th>Pelanggan</th>
+                    <th>Rak</th>
+                    <th>Ditempatkan</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pr in penempatan %}
+                <tr>
+                    <td><strong>{{ pr.id_order }}</strong></td>
+                    <td>{{ pr.nama or '-' }}</td>
+                    <td class="nowrap">{{ pr.kode_rak }}</td>
+                    <td>{{ pr.tanggal_penempatan }}</td>
+                    <td>
+                        {% if pr.tanggal_pengambilan %}Diambil {{ pr.tanggal_pengambilan }}
+                        {% else %}<span class="badge {{ pr.status_order|status_class }}">{{ pr.status_order }}</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if not pr.tanggal_pengambilan and pr.status_order == 'Disimpan di Rak' %}
+                        <div class="action-bar">
+                        <form action="/tandai_siap/{{ pr.id_order }}" method="POST" onsubmit='return confirm({{ ("Tandai order " ~ pr.id_order ~ " siap diambil dan buat notifikasi untuk pelanggan?")|tojson }})'>
+                            <button type="submit" class="btn-wa">{{ icon('bell') }}Siap Diambil</button>
+                        </form>
+                        <form action="/hapus_penempatan/{{ pr.id_penempatan }}" method="POST" onsubmit='return confirm({{ ("Batalkan penempatan order " ~ pr.id_order ~ " di rak?")|tojson }})'>
+                            <button type="submit" class="btn-hapus">Batalkan</button>
+                        </form>
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">Belum ada cucian di rak.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-head"><h2>Master Rak</h2></div>
+    <p class="hint">ID rak dibuat otomatis. Status rak (Tersedia, Terisi, Penuh) dihitung dari isi rak.</p>
+    <form action="/tambah_rak" method="POST">
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Kode Rak</label>
+                <input type="text" name="kode_rak" placeholder="Contoh: B-02" required>
+            </div>
+            <div class="form-group">
+                <label>Kapasitas (jumlah order)</label>
+                <input type="number" name="kapasitas_rak" min="1" placeholder="Contoh: 12" required>
+            </div>
+        </div>
+        <button type="submit" class="btn-block">Simpan Data Rak</button>
+    </form>
+
+    <div class="table-wrapper" style="margin-top: 18px;">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID Rak</th>
+                    <th>Kode Rak</th>
+                    <th>Isi Rak</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rak %}
+                <tr>
+                    <td><strong>{{ r.id_rak }}</strong></td>
+                    <td>{{ r.kode_rak }}</td>
+                    <td>
+                        <div class="meter" title="{{ r.terpakai }} dari {{ r.kapasitas_rak }}"><span class="{{ 'full' if r.penuh }}" style="width: {{ r.persen }}%"></span></div>
+                        <span class="sub">{{ r.terpakai }}/{{ r.kapasitas_rak }}</span>
+                    </td>
+                    <td><span class="badge {{ 'badge-bahaya' if r.penuh else ('badge-selesai' if r.terpakai == 0 else 'badge-siap') }}">{{ r.status }}</span></td>
+                    <td>
+                        <form action="/hapus_rak/{{ r.id_rak }}" method="POST" onsubmit='return confirm({{ ("Hapus rak " ~ r.kode_rak ~ "?")|tojson }})'>
+                            <button type="submit" class="btn-hapus">Hapus</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Belum ada data rak.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

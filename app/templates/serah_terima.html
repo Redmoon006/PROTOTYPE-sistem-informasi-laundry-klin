@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Serah Terima{% endblock %}
+{% block page_title %}Serah Terima{% endblock %}
+
+{% block content %}
+<section class="card">
+    <div class="card-head"><h2>Serahkan Cucian ke Pelanggan</h2></div>
+    <p class="hint">Pindai barcode order (atau ketik ID order), periksa jumlah pakaian bersama pelanggan, lalu simpan. Rak otomatis dikosongkan.</p>
+    <form action="/proses_serah_terima" method="POST" id="form-serah" autocomplete="off">
+        <div class="form-grid">
+            <div class="form-group">
+                <label>ID Order</label>
+                <input type="text" name="id_order" id="s-order" list="daftar-order" placeholder="Pindai atau ketik ID order" required autofocus>
+                <datalist id="daftar-order">
+                    {% for o in di_rak %}<option value="{{ o.id_order }}">{{ o.nama }} - rak {{ o.kode_rak }}</option>{% endfor %}
+                </datalist>
+            </div>
+            <div class="form-group">
+                <label>Jumlah Item yang Diperiksa</label>
+                <input type="number" name="jumlah_diverifikasi" id="s-jumlah" min="0" placeholder="Hitung pakaian di depan pelanggan" required>
+            </div>
+            <div class="form-group">
+                <label>Nama Penerima</label>
+                <input type="text" name="nama_penerima" id="s-penerima" placeholder="Nama yang mengambil" required>
+            </div>
+            <div class="form-group">
+                <label>Catatan <span id="s-wajib" class="wajib" hidden>(wajib, jumlah tidak sesuai)</span></label>
+                <input type="text" name="catatan" id="s-catatan" placeholder="Opsional">
+            </div>
+        </div>
+
+        <div class="info-box" id="s-info" hidden></div>
+        <button type="submit" class="btn-block btn-green">Simpan Serah Terima</button>
+    </form>
+</section>
+
+<section class="card">
+    <div class="card-head"><h2>Siap Diserahkan ({{ di_rak|length }})</h2></div>
+    <div class="table-wrapper">
+        <table id="tabel-di-rak">
+            <thead>
+                <tr><th>ID Order</th><th>Pelanggan</th><th>Rak</th><th>Item</th><th>Di rak sejak</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for o in di_rak %}
+                <tr data-order="{{ o.id_order }}" data-nama="{{ o.nama or '-' }}" data-rak="{{ o.kode_rak }}" data-jumlah="{{ o.jumlah_item }}">
+                    <td><strong>{{ o.id_order }}</strong></td>
+                    <td>{{ o.nama or '-' }}</td>
+                    <td><span class="badge badge-siap">{{ o.kode_rak }}</span></td>
+                    <td>{{ o.jumlah_item }} item</td>
+                    <td>{{ o.tanggal_penempatan }}</td>
+                    <td><button type="button" class="btn-mini ambil">Pilih</button></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">Tidak ada cucian yang menunggu diambil.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-head">
+        <h2>Riwayat Serah Terima</h2>
+        <input type="search" class="search-input" placeholder="Cari riwayat..." data-filter="#tabel-serah">
+    </div>
+    <div class="table-wrapper">
+        <table id="tabel-serah">
+            <thead>
+                <tr><th>ID</th><th>Order</th><th>Pelanggan</th><th>Waktu</th><th>Tercatat</th><th>Diperiksa</th><th>Penerima</th><th>Hasil</th></tr>
+            </thead>
+            <tbody>
+                {% for s in riwayat %}
+                {% set selisih = s.jumlah_tercatat != s.jumlah_diverifikasi %}
+                <tr>
+                    <td><strong>{{ s.id_serah }}</strong></td>
+                    <td>{{ s.id_order }}</td>
+                    <td>{{ s.nama or '-' }}</td>
+                    <td>{{ s.tanggal_serah }}</td>
+                    <td>{{ s.jumlah_tercatat }}</td>
+                    <td>{{ s.jumlah_diverifikasi }}</td>
+                    <td>{{ s.nama_penerima }}</td>
+                    <td>
+                        <span class="badge {{ 'badge-bahaya' if selisih else 'badge-selesai' }}">{{ 'Selisih' if selisih else 'Sesuai' }}</span>
+                        {% if s.catatan %}<br><span class="sub">{{ s.catatan }}</span>{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="empty">Belum ada serah terima.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var order = document.getElementById('s-order');
+    var jumlah = document.getElementById('s-jumlah');
+    var catatan = document.getElementById('s-catatan');
+    var wajib = document.getElementById('s-wajib');
+    var info = document.getElementById('s-info');
+    var rows = {};
+    document.querySelectorAll('#tabel-di-rak tbody tr[data-order]').forEach(function (tr) {
+        rows[tr.dataset.order.toUpperCase()] = tr.dataset;
+    });
+
+    function cek() {
+        var d = rows[order.value.trim().toUpperCase()];
+        if (!d) { info.hidden = true; wajib.hidden = true; catatan.required = false; return; }
+        info.hidden = false;
+        info.innerHTML = '<strong>' + d.nama + '</strong> · rak <strong>' + d.rak + '</strong> · tercatat <strong>' + d.jumlah + ' item</strong>';
+        var beda = jumlah.value !== '' && parseInt(jumlah.value, 10) !== parseInt(d.jumlah, 10);
+        wajib.hidden = !beda;
+        catatan.required = beda;
+        info.classList.toggle('beda', beda);
+    }
+    order.addEventListener('input', cek);
+    jumlah.addEventListener('input', cek);
+
+    document.querySelectorAll('#tabel-di-rak .ambil').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            order.value = btn.closest('tr').dataset.order;
+            cek();
+            jumlah.focus();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    });
+})();
+</script>
+{% endblock %}

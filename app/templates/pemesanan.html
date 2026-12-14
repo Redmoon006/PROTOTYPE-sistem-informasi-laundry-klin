@@ -1,0 +1,400 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Pemesanan{% endblock %}
+{% block page_title %}Pemesanan{% endblock %}
+
+{# Ringkasan pelanggan (dipakai di langkah 2 dan 3) #}
+{% macro kartu_pelanggan(p) %}
+<div class="cust">
+    <span class="avatar big">{{ p.nama[:1]|upper }}</span>
+    <div class="cust-info">
+        <strong>{{ p.nama }}</strong>
+        <span>{{ p.no_hp }} · {{ p.alamat }}</span>
+        <span class="sub">
+            {% if p.jumlah_order %}Pelanggan lama · {{ p.jumlah_order }}x cuci · terakhir {{ p.terakhir }}
+            {% else %}Pelanggan baru · belum pernah cuci{% endif %}
+        </span>
+    </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+<nav class="seg" aria-label="Bagian pemesanan">
+    <a class="seg-item {{ 'active' if tab == 'baru' }}" href="/pemesanan">Pemesanan Baru</a>
+    <a class="seg-item {{ 'active' if tab == 'pesanan' }}" href="/pemesanan?tab=pesanan">Daftar Pesanan <span class="seg-n">{{ n_pesanan }}</span></a>
+    <a class="seg-item {{ 'active' if tab == 'pelanggan' }}" href="/pemesanan?tab=pelanggan">Pelanggan <span class="seg-n">{{ n_pelanggan }}</span></a>
+</nav>
+
+{% if tab == 'baru' %}
+{# ---------------- Penanda langkah ---------------- #}
+{% set langkah = 3 if order else (2 if pelanggan else 1) %}
+<ol class="steps" aria-label="Langkah pemesanan">
+    <li class="{{ 'on' if langkah == 1 }}{{ ' done' if langkah > 1 }}"><span>1</span>Cari pelanggan</li>
+    <li class="{{ 'on' if langkah == 2 }}{{ ' done' if langkah > 2 }}"><span>2</span>Buat pesanan</li>
+    <li class="{{ 'on' if langkah == 3 }}"><span>3</span>Catat item</li>
+</ol>
+
+{% if langkah == 1 %}
+{# ================= LANGKAH 1: cari lewat nomor HP ================= #}
+<section class="card">
+    <div class="card-head"><h2>Cari Pelanggan</h2></div>
+    <p class="hint">Masukkan nomor HP / WhatsApp pelanggan untuk mengecek apakah sudah pernah cuci di sini.</p>
+    <form action="/pemesanan" method="GET" class="cari-form">
+        <input type="tel" inputmode="tel" name="hp" value="{{ hp }}" class="cari-input" placeholder="Contoh: 0812 3456 7890" autocomplete="off" required autofocus>
+        <button type="submit">{{ icon('search') }}Cari</button>
+    </form>
+</section>
+
+{% if hasil %}
+  {% if not hasil.valid %}
+  <div class="alert alert-err">Nomor HP tidak valid. Isi minimal 9 digit, misalnya 081234567890.</div>
+
+  {% elif hasil.pelanggan %}
+  {# ---- pelanggan lama ---- #}
+  {% set p = hasil.pelanggan %}
+  <section class="card hasil ketemu">
+      <div class="badge badge-selesai">Pelanggan lama ditemukan</div>
+      {{ kartu_pelanggan(p) }}
+      {% if p.riwayat %}
+      <h3>Riwayat terakhir</h3>
+      <ul class="recent">
+          {% for r in p.riwayat %}
+          <li>
+              <div class="who"><strong>{{ r.id_order }}</strong><span>{{ r.tanggal_masuk }} · {{ r.jumlah_item }} item</span></div>
+              <div class="amount">
+                  <span class="badge {{ r.status_order|status_class }}">{{ r.status_order }}</span>
+                  {% if r.status_order in status_item_bisa %}<a class="link-more" href="/pemesanan?order={{ r.id_order }}">Lanjutkan</a>{% endif %}
+              </div>
+          </li>
+          {% endfor %}
+      </ul>
+      {% endif %}
+      <a class="btn btn-block btn-green lanjut" href="/pemesanan?pelanggan={{ p.id_pelanggan }}">Buat Pesanan Baru</a>
+  </section>
+
+  {% else %}
+  {# ---- belum pernah cuci: diarahkan ke data pelanggan ---- #}
+  <section class="card hasil baru">
+      <div class="badge badge-siap">Belum terdaftar</div>
+      <h3>Nomor {{ hasil.hp }} belum pernah cuci di sini</h3>
+      <p class="hint">Lengkapi data pelanggan berikut. ID pelanggan dibuat otomatis, lalu pesanan bisa langsung dibuat.</p>
+      <form action="/tambah_pelanggan" method="POST">
+          <div class="form-grid">
+              <div class="form-group">
+                  <label>Nama Pelanggan</label>
+                  <input type="text" name="nama" placeholder="Nama lengkap" required autofocus>
+              </div>
+              <div class="form-group">
+                  <label>Nomor Handphone (WA)</label>
+                  <input type="tel" inputmode="tel" name="no_hp" value="{{ hasil.hp }}" required>
+              </div>
+              <div class="form-group">
+                  <label>Alamat</label>
+                  <input type="text" name="alamat" placeholder="Alamat lengkap" required>
+              </div>
+          </div>
+          <button type="submit" class="btn-block">Simpan &amp; Lanjut Buat Pesanan</button>
+      </form>
+  </section>
+  {% endif %}
+{% endif %}
+
+{% elif langkah == 2 %}
+{# ================= LANGKAH 2: buat pesanan ================= #}
+<section class="card">
+    <div class="card-head"><h2>Pelanggan</h2><a class="link-more" href="/pemesanan">Ganti pelanggan</a></div>
+    {{ kartu_pelanggan(pelanggan) }}
+</section>
+
+<section class="card">
+    <div class="card-head"><h2>Buat Pesanan</h2></div>
+    <p class="hint">ID order dibuat otomatis dari tanggal masuk dan nomor urut, misalnya <strong>ORD-{{ today.replace('-', '') }}-001</strong>.</p>
+    <form action="/tambah_pesanan" method="POST">
+        <input type="hidden" name="id_pelanggan" value="{{ pelanggan.id_pelanggan }}">
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Tanggal Masuk</label>
+                <input type="date" name="tanggal_masuk" value="{{ today }}" required>
+            </div>
+            <div class="form-group">
+                <label>Perkiraan Selesai</label>
+                <input type="date" name="tanggal_selesai" value="{{ selesai_default }}" required>
+            </div>
+            <div class="form-group">
+                <label>Layanan Laundry</label>
+                <select name="layanan" required>
+                    {% for l in layanan_list %}<option value="{{ l }}">{{ l }}</option>{% endfor %}
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="btn-block">Buat Pesanan &amp; Lanjut Catat Item</button>
+    </form>
+</section>
+
+{% else %}
+{# ================= LANGKAH 3: catat item ================= #}
+{% set bisa_ubah = order.status_order in status_item_bisa %}
+{% set bisa_status = order.status_order in status_manual %}
+<section class="card">
+    <div class="card-head">
+        <h2>Pesanan {{ order.id_order }}</h2>
+        {% if bisa_status %}
+        <form class="inline" action="/ubah_status/{{ order.id_order }}" method="POST">
+            <input type="hidden" name="dari" value="order">
+            <select class="select-status" name="status_order" onchange="this.form.submit()" aria-label="Ubah status">
+                {% for s in status_manual %}<option value="{{ s }}" {% if s == order.status_order %}selected{% endif %}>{{ s }}</option>{% endfor %}
+            </select>
+        </form>
+        {% else %}
+        <span class="badge {{ order.status_order|status_class }}">{{ order.status_order }}</span>
+        {% endif %}
+    </div>
+    {{ kartu_pelanggan(pelanggan) }}
+    <p class="sub" style="margin-top:8px">Layanan: <strong>{{ order.layanan or '-' }}</strong><br>Masuk {{ order.tanggal_masuk }} · perkiraan selesai {{ order.tanggal_selesai }}</p>
+</section>
+
+{% if bisa_ubah %}
+<section class="card">
+    <div class="card-head"><h2>Catat Item Pakaian</h2></div>
+    <p class="hint">Setiap pakaian mendapat kode sendiri, misalnya <strong>{{ order.id_order }}-01</strong>. Foto kondisi awal wajib diambil.</p>
+    <form action="/tambah_item" method="POST" enctype="multipart/form-data" id="form-item">
+        <input type="hidden" name="id_order" value="{{ order.id_order }}">
+
+        <div class="form-group" style="margin-bottom:14px">
+            <label>Jenis Pakaian</label>
+            <div class="quick" id="quick-jenis">
+                {% for j in jenis_pakaian %}<button type="button" class="chip-btn {{ 'on' if loop.first }}" data-jenis="{{ j }}">{{ j }}</button>{% endfor %}
+            </div>
+            <input type="hidden" name="jenis" id="f-jenis" value="{{ jenis_pakaian[0] }}">
+        </div>
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Warna / Ciri Khusus</label>
+                <input type="text" name="warna" placeholder="Contoh: biru, ada logo di dada">
+            </div>
+            <div class="form-group">
+                <label>Kondisi Awal</label>
+                <select name="kondisi_awal" required>
+                    {% for k in kondisi_awal %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Catatan Kondisi</label>
+                <input type="text" name="catatan" placeholder="Contoh: noda kopi di lengan kiri">
+            </div>
+            <div class="form-group">
+                <label>Jumlah (pcs)</label>
+                <input type="number" name="jumlah" value="1" min="1" max="50" required>
+            </div>
+        </div>
+
+        <div class="form-group foto-group">
+            <label>Foto Kondisi Awal</label>
+            <label class="foto-pick" for="f-foto">
+                <span class="foto-preview" id="foto-preview">{{ icon('camera') }}</span>
+                <span class="foto-text"><strong id="foto-judul">Ambil / pilih foto</strong><small id="foto-info">Wajib. Untuk jumlah lebih dari 1, foto yang sama dipakai semua item.</small></span>
+            </label>
+            <input type="file" name="foto" id="f-foto" accept="image/*" capture="environment" required hidden>
+        </div>
+        <button type="submit" class="btn-block">Simpan Item</button>
+    </form>
+</section>
+{% else %}
+<div class="alert alert-warn">Order ini sudah selesai diproses (status: {{ order.status_order }}), jadi itemnya tidak bisa ditambah atau dihapus.</div>
+{% if order.status_order == 'Menunggu Pemeriksaan' %}<a class="btn btn-block btn-green" href="/pemeriksaan?order={{ order.id_order }}">Lanjut ke Pemeriksaan Kualitas</a>{% endif %}
+{% endif %}
+
+<section class="card">
+    <div class="card-head">
+        <h2>Item dalam Order ({{ items|length }})</h2>
+        {% if items %}<a class="btn-mini" href="/label/{{ order.id_order }}" target="_blank" rel="noopener">{{ icon('printer') }}Cetak semua label</a>{% endif %}
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Foto</th><th>Kode Item</th><th>Jenis</th><th>Kondisi Awal</th><th>Aksi</th></tr></thead>
+            <tbody>
+                {% for i in items %}
+                <tr>
+                    <td>{% if i.foto %}<a href="{{ url_for('static', filename='uploads/' ~ i.foto) }}" target="_blank" rel="noopener"><img class="thumb" src="{{ url_for('static', filename='uploads/' ~ i.foto) }}" alt="Foto {{ i.id_item }}" loading="lazy"></a>{% endif %}</td>
+                    <td><strong>{{ i.id_item }}</strong></td>
+                    <td>{{ i.jenis }}{% if i.warna %}<br><span class="sub">{{ i.warna }}</span>{% endif %}</td>
+                    <td><span class="badge {{ i.kondisi_awal|kondisi_class }}">{{ i.kondisi_awal }}</span>{% if i.catatan %}<br><span class="sub">{{ i.catatan }}</span>{% endif %}</td>
+                    <td>
+                        <div class="action-bar">
+                            <a class="btn-mini" href="/label/{{ i.id_item }}" target="_blank" rel="noopener">{{ icon('printer') }}Label</a>
+                            {% if bisa_ubah %}
+                            <form action="/hapus_item/{{ i.id_item }}" method="POST" onsubmit='return confirm({{ ("Hapus item " ~ i.id_item ~ "?")|tojson }})'>
+                                <button type="submit" class="btn-hapus">Hapus</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Belum ada item. Catat pakaian pertama di atas.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="selesai-bar">
+        <a class="btn btn-green" href="/pemesanan">Selesai · Pesanan Berikutnya</a>
+        {% if items and bisa_ubah %}<a class="btn-mini" href="/rak">Lanjut ke Rak</a>{% endif %}
+    </div>
+</section>
+{% endif %}
+
+{% elif tab == 'pesanan' %}
+{# ================= DAFTAR PESANAN ================= #}
+<section class="card">
+    <div class="card-head">
+        <h2>Daftar Pesanan</h2>
+        <input type="search" class="search-input" placeholder="Cari pesanan..." data-filter="#tabel-pesanan">
+        <form action="/hapus_semua_pesanan" method="POST" onsubmit='return confirm("Yakin menghapus SEMUA pesanan beserta item dan fotonya?")'>
+            <button type="submit" class="btn-hapus-semua">Hapus Semua</button>
+        </form>
+    </div>
+    <div class="table-wrapper">
+        <table id="tabel-pesanan">
+            <thead>
+                <tr><th>ID Order</th><th>Pelanggan</th><th>Masuk</th><th>Selesai</th><th>Item</th><th>Status</th><th>Aksi</th></tr>
+            </thead>
+            <tbody>
+                {% for o in daftar_pesanan %}
+                <tr>
+                    <td><strong>{{ o.id_order }}</strong></td>
+                    <td>{{ o.nama or o.id_pelanggan }}<br><span class="sub">{{ o.no_hp }}</span></td>
+                    <td class="nowrap">{{ o.tanggal_masuk }}</td>
+                    <td class="nowrap">{{ o.tanggal_selesai }}</td>
+                    <td>
+                        <a class="link-more" href="/pemesanan?order={{ o.id_order }}">{{ o.jumlah_item }} item</a>
+                        {% if not o.jumlah_item %}<br><span class="badge badge-siap">Belum dicatat</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if o.status_order in status_manual %}
+                        <form class="inline" action="/ubah_status/{{ o.id_order }}" method="POST">
+                            <select class="select-status" name="status_order" onchange="this.form.submit()" aria-label="Ubah status {{ o.id_order }}">
+                                {% for s in status_manual %}<option value="{{ s }}" {% if s == o.status_order %}selected{% endif %}>{{ s }}</option>{% endfor %}
+                            </select>
+                        </form>
+                        {% else %}
+                        <span class="badge {{ o.status_order|status_class }}">{{ o.status_order }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="action-bar">
+                            {% if o.jumlah_item %}<a class="btn-mini" href="/label/{{ o.id_order }}" target="_blank" rel="noopener">{{ icon('printer') }}Label</a>{% endif %}
+                            <form action="/hapus_pesanan/{{ o.id_order }}" method="POST" onsubmit='return confirm({{ ("Hapus order " ~ o.id_order ~ "? Semua item dan fotonya ikut terhapus.")|tojson }})'>
+                                <button type="submit" class="btn-hapus">Hapus</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="empty">Belum ada pesanan. Mulai dari tab <a class="link-more" href="/pemesanan">Pemesanan Baru</a>.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% else %}
+{# ================= DAFTAR PELANGGAN ================= #}
+<section class="card">
+    <div class="card-head">
+        <h2>Daftar Pelanggan</h2>
+        <input type="search" class="search-input" placeholder="Cari nama / nomor HP..." data-filter="#tabel-pelanggan">
+        <form action="/hapus_semua_pelanggan" method="POST" onsubmit='return confirm("Hapus semua pelanggan yang belum punya pesanan?")'>
+            <button type="submit" class="btn-hapus-semua">Hapus Semua</button>
+        </form>
+    </div>
+    <p class="hint">Pelanggan baru didaftarkan dari tab Pemesanan Baru, setelah nomor HP-nya dicari.</p>
+    <div class="table-wrapper">
+        <table id="tabel-pelanggan">
+            <thead>
+                <tr><th>ID</th><th>Nama</th><th>Nomor HP</th><th>Alamat</th><th>Cuci</th><th>Aksi</th></tr>
+            </thead>
+            <tbody>
+                {% for p in daftar_pelanggan %}
+                <tr>
+                    <td><strong>{{ p.id_pelanggan }}</strong></td>
+                    <td>{{ p.nama }}</td>
+                    <td>{{ p.no_hp }}</td>
+                    <td>{{ p.alamat }}</td>
+                    <td>{{ p.jumlah_order }}x</td>
+                    <td>
+                        <div class="action-bar">
+                            <a class="btn-mini" href="/pemesanan?pelanggan={{ p.id_pelanggan }}">Pesan</a>
+                            <form action="/hapus_pelanggan/{{ p.id_pelanggan }}" method="POST" onsubmit='return confirm({{ ("Hapus pelanggan " ~ p.nama ~ "?")|tojson }})'>
+                                <button type="submit" class="btn-hapus">Hapus</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">Belum ada pelanggan.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Pilihan cepat jenis pakaian
+(function () {
+    var wadah = document.getElementById('quick-jenis');
+    if (!wadah) return;
+    var isi = document.getElementById('f-jenis');
+    wadah.querySelectorAll('.chip-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+            wadah.querySelectorAll('.chip-btn').forEach(function (x) { x.classList.remove('on'); });
+            b.classList.add('on');
+            isi.value = b.dataset.jenis;
+        });
+    });
+})();
+
+// Foto: pratinjau + perkecil di perangkat sebelum diunggah (hemat kuota / jaringan lambat)
+(function () {
+    var input = document.getElementById('f-foto');
+    if (!input) return;
+    var preview = document.getElementById('foto-preview');
+    var judul = document.getElementById('foto-judul');
+    var info = document.getElementById('foto-info');
+    var MAKS = 1280;
+
+    input.addEventListener('change', function () {
+        var file = input.files && input.files[0];
+        if (!file) return;
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () {
+            preview.innerHTML = '';
+            preview.appendChild(img.cloneNode());
+            judul.textContent = 'Foto dipilih';
+            info.textContent = file.name + ' (' + Math.round(file.size / 1024) + ' KB)';
+            var skala = Math.min(1, MAKS / Math.max(img.width, img.height));
+            if (skala >= 1 && file.size < 1.5 * 1024 * 1024) return;
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * skala);
+            canvas.height = Math.round(img.height * skala);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(function (blob) {
+                if (!blob || blob.size >= file.size) return;
+                try {
+                    var dt = new DataTransfer();
+                    dt.items.add(new File([blob], 'foto.jpg', { type: 'image/jpeg' }));
+                    input.files = dt.files;
+                    info.textContent = 'Diperkecil menjadi ' + Math.round(blob.size / 1024) + ' KB';
+                } catch (e) { /* peramban lama: kirim foto asli */ }
+            }, 'image/jpeg', 0.85);
+        };
+        img.src = url;
+    });
+})();
+</script>
+{% endblock %}

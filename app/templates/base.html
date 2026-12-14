@@ -1,0 +1,67 @@
+{% from "_icons.html" import icon %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#14b3f2">
+    <title>{% block title %}{{ outlet_name }}{% endblock %} - Sistem Informasi Laundry</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{% block body_class %}page-inner{% endblock %}">
+
+{% block header %}
+<header class="appbar">
+    <div class="appbar-inner">
+        <a class="back" href="/" aria-label="Kembali ke Beranda">{{ icon('back') }}</a>
+        <div class="appbar-title">
+            <span class="appbar-outlet">{{ outlet_name }}</span>
+            <h1>{% block page_title %}{% endblock %}</h1>
+        </div>
+        <span class="appbar-spacer"></span>
+    </div>
+    <div class="chips" role="navigation" aria-label="Menu">
+        {% for key, label, url in menu %}
+        <a href="{{ url }}" class="chip {% if active == key %}active{% endif %}">{{ label }}</a>
+        {% endfor %}
+    </div>
+</header>
+{% endblock %}
+
+<main class="container">
+    {% if pesan %}
+    <div class="alert alert-{{ pesan.jenis }}" role="status">
+        <span>{{ pesan.teks }}</span>
+        {% if pesan.link %}<a href="{{ pesan.link }}">{{ icon('printer') }}Cetak label</a>{% endif %}
+    </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+</main>
+
+<nav class="tabbar" aria-label="Navigasi utama">
+    <a href="/" class="tab {% if active == 'beranda' %}active{% endif %}">{{ icon('home') }}<span>Beranda</span></a>
+    <a href="/pemeriksaan" class="tab {% if active == 'pemeriksaan' %}active{% endif %}">{{ icon('clipboard') }}<span>Periksa</span></a>
+    <a href="/pemesanan" class="tab-add" aria-label="Pemesanan Baru">{{ icon('plus') }}</a>
+    <a href="/rak" class="tab {% if active == 'rak' %}active{% endif %}">{{ icon('grid') }}<span>Rak</span></a>
+    <a href="/serah_terima" class="tab {% if active == 'serah' %}active{% endif %}">{{ icon('check') }}<span>Serah Terima</span></a>
+</nav>
+
+<script>
+// Pencarian cepat untuk tabel: <input data-filter="#id-tabel">
+document.querySelectorAll('[data-filter]').forEach(function (input) {
+    var table = document.querySelector(input.getAttribute('data-filter'));
+    if (!table) return;
+    input.addEventListener('input', function () {
+        var q = input.value.trim().toLowerCase();
+        table.querySelectorAll('tbody tr').forEach(function (tr) {
+            tr.style.display = tr.textContent.toLowerCase().indexOf(q) === -1 ? 'none' : '';
+        });
+    });
+});
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Laporan{% endblock %}
+{% block page_title %}Laporan Operasional{% endblock %}
+
+{% block content %}
+{% set n_lama = lama_simpan|selectattr('lama')|list|length %}
+{% set n_penuh = rak_status|selectattr('penuh')|list|length %}
+{% set n_selisih = riwayat|selectattr('selisih')|list|length %}
+{% set n_gagal = riwayat_qc|selectattr('hasil', 'ne', 'Lolos')|list|length %}
+<section class="stat-row stat-row-4">
+    <div class="stat-card"><div class="stat-title">QC Tidak Lolos</div><div class="stat-value {{ 'merah' if n_gagal }}">{{ n_gagal }}</div></div>
+    <div class="stat-card"><div class="stat-title">Item Bermasalah</div><div class="stat-value {{ 'merah' if item_bermasalah }}">{{ item_bermasalah|length }}</div></div>
+    <div class="stat-card"><div class="stat-title">Cucian Lama (≥ {{ batas_lama }} hari)</div><div class="stat-value {{ 'merah' if n_lama }}">{{ n_lama }}</div></div>
+    <div class="stat-card"><div class="stat-title">Rak Penuh</div><div class="stat-value {{ 'merah' if n_penuh }}">{{ n_penuh }}</div></div>
+    <div class="stat-card"><div class="stat-title">Serah Terima Selisih</div><div class="stat-value {{ 'merah' if n_selisih }}">{{ n_selisih }}</div></div>
+</section>
+
+<section class="card">
+    <div class="card-head"><h2>Rak Penuh &amp; Kapasitas</h2></div>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Rak</th><th>Isi</th><th>Status</th></tr></thead>
+            <tbody>
+                {% for r in rak_status %}
+                <tr>
+                    <td><strong>{{ r.kode_rak }}</strong></td>
+                    <td>
+                        <div class="meter"><span class="{{ 'full' if r.penuh }}" style="width: {{ r.persen }}%"></span></div>
+                        <span class="sub">{{ r.terpakai }}/{{ r.kapasitas_rak }} order</span>
+                    </td>
+                    <td><span class="badge {{ 'badge-bahaya' if r.penuh else ('badge-selesai' if r.terpakai == 0 else 'badge-siap') }}">{{ r.status }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3" class="empty">Belum ada data rak.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-head"><h2>Lama Penyimpanan di Rak</h2></div>
+    <p class="hint">Cucian yang masih di rak, diurutkan dari yang paling lama. Ditandai bila sudah {{ batas_lama }} hari atau lebih.</p>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>ID Order</th><th>Pelanggan</th><th>Rak</th><th>Item</th><th>Sejak</th><th>Lama</th></tr></thead>
+            <tbody>
+                {% for r in lama_simpan %}
+                <tr>
+                    <td><strong>{{ r.id_order }}</strong></td>
+                    <td>{{ r.nama or '-' }}</td>
+                    <td>{{ r.kode_rak }}</td>
+                    <td>{{ r.jumlah_item }}</td>
+                    <td>{{ r.tanggal_penempatan }}</td>
+                    <td><span class="badge {{ 'badge-bahaya' if r.lama else 'badge-new' }}">{{ r.hari }} hari</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">Tidak ada cucian di rak.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-head"><h2>Item Bermasalah (Belum Lolos Pemeriksaan)</h2></div>
+    <p class="hint">Pakaian yang kondisi awalnya tidak baik, atau tidak sesuai pada pemeriksaan terakhir, dan order-nya belum lolos pemeriksaan kualitas. Item otomatis keluar dari daftar ini setelah order lolos (misalnya noda sudah hilang). Riwayat tetap ada di bagian Riwayat Pemeriksaan.</p>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Foto</th><th>Kode Item</th><th>Pelanggan</th><th>Jenis</th><th>Kondisi Awal</th><th>Pemeriksaan Terakhir</th><th>Status Order</th></tr></thead>
+            <tbody>
+                {% for i in item_bermasalah %}
+                <tr>
+                    <td>{% if i.foto %}<a href="{{ url_for('static', filename='uploads/' ~ i.foto) }}" target="_blank" rel="noopener"><img class="thumb" src="{{ url_for('static', filename='uploads/' ~ i.foto) }}" alt="Foto {{ i.id_item }}" loading="lazy"></a>{% endif %}</td>
+                    <td><strong>{{ i.id_item }}</strong></td>
+                    <td>{{ i.nama or '-' }}</td>
+                    <td>{{ i.jenis }}{% if i.warna %}<br><span class="sub">{{ i.warna }}</span>{% endif %}</td>
+                    <td><span class="badge badge-bahaya">{{ i.kondisi_awal }}</span>{% if i.catatan %}<br><span class="sub">{{ i.catatan }}</span>{% endif %}</td>
+                    <td>{% if i.hasil_qc %}<span class="badge {{ 'badge-selesai' if i.hasil_qc == 'sesuai' else 'badge-bahaya' }}">{{ hasil_item[i.hasil_qc] }}</span>{% else %}<span class="sub">Belum diperiksa</span>{% endif %}</td>
+                    <td><span class="badge {{ i.status_order|status_class }}">{{ i.status_order }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="empty">Tidak ada item bermasalah.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-head"><h2>Riwayat Pemeriksaan Kualitas</h2></div>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Waktu</th><th>ID Order</th><th>Pelanggan</th><th>Petugas</th><th>Item</th><th>Hasil</th></tr></thead>
+            <tbody>
+                {% for q in riwayat_qc %}
+                <tr>
+                    <td class="nowrap">{{ q.waktu }}</td>
+                    <td><strong>{{ q.id_order }}</strong></td>
+                    <td>{{ q.nama or '-' }}</td>
+                    <td>{{ q.petugas }}</td>
+                    <td>{{ q.jumlah_ditemukan }}/{{ q.jumlah_tercatat }}</td>
+                    <td>
+                        <span class="badge {{ 'badge-selesai' if q.hasil == 'Lolos' else 'badge-bahaya' }}">{{ q.hasil }}</span>
+                        {% if q.catatan %}<br><span class="sub">{{ q.catatan }}</span>{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">Belum ada pemeriksaan.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-head"><h2>Riwayat Pengambilan</h2></div>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Waktu</th><th>ID Order</th><th>Pelanggan</th><th>Rak</th><th>Penerima</th><th>Item</th><th>Hasil</th></tr></thead>
+            <tbody>
+                {% for s in riwayat %}
+                <tr>
+                    <td>{{ s.tanggal_serah }}</td>
+                    <td><strong>{{ s.id_order }}</strong></td>
+                    <td>{{ s.nama or '-' }}</td>
+                    <td>{{ s.kode_rak or '-' }}</td>
+                    <td>{{ s.nama_penerima }}</td>
+                    <td>{{ s.jumlah_diverifikasi }}/{{ s.jumlah_tercatat }}</td>
+                    <td>
+                        <span class="badge {{ 'badge-bahaya' if s.selisih else 'badge-selesai' }}">{{ 'Selisih' if s.selisih else 'Sesuai' }}</span>
+                        {% if s.catatan %}<br><span class="sub">{{ s.catatan }}</span>{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="empty">Belum ada pengambilan.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

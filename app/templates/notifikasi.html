@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Notifikasi{% endblock %}
+{% block page_title %}Notifikasi Pengambilan{% endblock %}
+
+{% block content %}
+<section class="card">
+    <div class="card-head"><h2>Menunggu Dikirim</h2></div>
+    <p class="hint">Notifikasi dibuat otomatis saat petugas menandai order <strong>Siap Diambil</strong> di menu Rak. Tekan <strong>Kirim via WhatsApp</strong>; WhatsApp terbuka dengan pesan yang sudah terisi, tinggal tekan kirim.</p>
+    {% for n in menunggu %}
+    <div class="notif">
+        <div class="notif-head">
+            <span><strong>{{ n.id_order }}</strong> · {{ n.nama or '-' }}</span>
+            <span class="sub">{{ n.no_hp or '-' }} · {{ n.waktu_dibuat }}</span>
+        </div>
+        <p class="notif-pesan">{{ n.pesan }}</p>
+        {% if n.link %}
+        <form action="/kirim_notifikasi/{{ n.id_notifikasi }}" method="POST" target="_blank" onsubmit="setTimeout(function(){location.reload()}, 800)">
+            <button type="submit" class="btn-wa">{{ icon('chat') }}Kirim via WhatsApp</button>
+        </form>
+        {% else %}
+        <div class="alert alert-warn">Nomor HP pelanggan tidak valid, notifikasi tidak bisa dikirim. Perbaiki data pelanggan atau hubungi pelanggan langsung.</div>
+        {% endif %}
+    </div>
+    {% else %}
+    <p class="empty">Tidak ada notifikasi yang menunggu.</p>
+    {% endfor %}
+</section>
+
+<section class="card">
+    <div class="card-head"><h2>Sudah Terkirim</h2></div>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>ID</th><th>Order</th><th>Pelanggan</th><th>Dikirim</th></tr></thead>
+            <tbody>
+                {% for n in terkirim %}
+                <tr>
+                    <td>{{ n.id_notifikasi }}</td>
+                    <td><strong>{{ n.id_order }}</strong></td>
+                    <td>{{ n.nama or '-' }}</td>
+                    <td class="nowrap"><span class="badge badge-selesai">Terkirim</span> {{ n.waktu_kirim }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="empty">Belum ada notifikasi terkirim.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

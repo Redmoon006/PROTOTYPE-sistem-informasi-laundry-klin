@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Pemeriksaan Kualitas{% endblock %}
+{% block page_title %}Pemeriksaan Kualitas{% endblock %}
+
+{% block content %}
+{% if order %}
+{# ================= form pemeriksaan satu order ================= #}
+<section class="card">
+    <div class="card-head">
+        <h2>Periksa Order {{ order.id_order }}</h2>
+        <a class="link-more" href="/pemeriksaan">Kembali</a>
+    </div>
+    <p class="sub">{{ order.nama or '-' }} · Layanan: <strong>{{ order.layanan or '-' }}</strong> · Tercatat <strong>{{ items|length }} item</strong></p>
+    <p class="hint">Cocokkan setiap pakaian yang sudah selesai diproses dengan data dan foto saat diterima. Order hanya lolos jika semua item sesuai.</p>
+</section>
+
+<form action="/proses_pemeriksaan" method="POST" id="form-qc">
+    <input type="hidden" name="id_order" value="{{ order.id_order }}">
+    <section class="card">
+        <ul class="qc-list">
+            {% for i in items %}
+            <li class="qc-item">
+                <div class="qc-info">
+                    {% if i.foto %}<a href="{{ url_for('static', filename='uploads/' ~ i.foto) }}" target="_blank" rel="noopener"><img class="thumb" src="{{ url_for('static', filename='uploads/' ~ i.foto) }}" alt="Foto {{ i.id_item }}" loading="lazy"></a>{% endif %}
+                    <div>
+                        <strong>{{ i.id_item }}</strong>
+                        <span class="sub">{{ i.jenis }}{% if i.warna %} · {{ i.warna }}{% endif %}</span>
+                        <span class="sub">Kondisi awal: <span class="badge {{ 'badge-new' if i.kondisi_awal == 'Baik' else 'badge-bahaya' }}">{{ i.kondisi_awal }}</span>{% if i.catatan %} {{ i.catatan }}{% endif %}</span>
+                    </div>
+                </div>
+                <div class="qc-pilih" role="radiogroup" aria-label="Hasil {{ i.id_item }}">
+                    {% for k, label in hasil_item.items() %}
+                    <label class="qc-opsi {{ k }}"><input type="radio" name="hasil_{{ i.id_item }}" value="{{ k }}" {% if k == 'sesuai' %}checked{% endif %} required><span>{{ label }}</span></label>
+                    {% endfor %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section class="card">
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Nama Petugas Pemeriksa</label>
+                <input type="text" name="petugas" required placeholder="Nama petugas">
+            </div>
+            <div class="form-group">
+                <label>Catatan <span class="sub" id="catatan-wajib" hidden>(wajib, ada item tidak sesuai)</span></label>
+                <input type="text" name="catatan" id="f-catatan" placeholder="Contoh: noda belum hilang di lengan">
+            </div>
+        </div>
+        <button type="submit" class="btn-block">Simpan Hasil Pemeriksaan</button>
+    </section>
+</form>
+{% else %}
+{# ================= daftar menunggu pemeriksaan ================= #}
+<section class="card">
+    <div class="card-head"><h2>Menunggu Pemeriksaan</h2></div>
+    <p class="hint">Alur: proses pencucian → <strong>pemeriksaan kualitas</strong> → simpan di rak → siap diambil. Ubah status pesanan menjadi <em>Menunggu Pemeriksaan</em> di menu Pemesanan setelah selesai diproses{% if diproses %} ({{ diproses }} order masih diproses){% endif %}.</p>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>ID Order</th><th>Pelanggan</th><th>Layanan</th><th>Item</th><th>Aksi</th></tr></thead>
+            <tbody>
+                {% for o in menunggu %}
+                <tr>
+                    <td><strong>{{ o.id_order }}</strong></td>
+                    <td>{{ o.nama or '-' }}</td>
+                    <td>{{ o.layanan or '-' }}</td>
+                    <td>{{ o.jumlah_item }}</td>
+                    <td><a class="btn-mini" href="/pemeriksaan?order={{ o.id_order }}">{{ icon('check') }}Periksa</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Tidak ada order yang menunggu pemeriksaan.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-head"><h2>Riwayat Pemeriksaan</h2></div>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Waktu</th><th>ID Order</th><th>Petugas</th><th>Item</th><th>Hasil</th></tr></thead>
+            <tbody>
+                {% for q in riwayat %}
+                <tr>
+                    <td class="nowrap">{{ q.waktu }}</td>
+                    <td><strong>{{ q.id_order }}</strong><br><span class="sub">{{ q.nama or '-' }}</span></td>
+                    <td>{{ q.petugas }}</td>
+                    <td>{{ q.jumlah_ditemukan }}/{{ q.jumlah_tercatat }}</td>
+                    <td>
+                        <span class="badge {{ 'badge-selesai' if q.hasil == 'Lolos' else 'badge-bahaya' }}">{{ q.hasil }}</span>
+                        {% if q.catatan %}<br><span class="sub">{{ q.catatan }}</span>{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Belum ada pemeriksaan.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var form = document.getElementById('form-qc');
+    if (!form) return;
+    var cat = document.getElementById('f-catatan'), tag = document.getElementById('catatan-wajib');
+    function cek() {
+        var ada = form.querySelector('input[type=radio]:checked:not([value=sesuai])') !== null;
+        cat.required = ada; tag.hidden = !ada;
+    }
+    form.addEventListener('change', cek); cek();
+})();
+</script>
+{% endblock %}

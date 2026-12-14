@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Beranda{% endblock %}
+{% block body_class %}page-home{% endblock %}
+
+{% macro delta(p) -%}
+    {%- if p is none %}<span class="delta flat">–</span>
+    {%- elif p > 0 %}<span class="delta up">▲ {{ p }}%</span>
+    {%- elif p < 0 %}<span class="delta down">▼ {{ p|abs }}%</span>
+    {%- else %}<span class="delta flat">0%</span>{% endif -%}
+{%- endmacro %}
+
+{% block header %}
+<header class="hero">
+    <div class="hero-inner">
+        <div class="hero-top">
+            <span class="logo">{{ icon('washer') }}</span>
+            <span class="hero-outlet">{{ outlet_name }}</span>
+        </div>
+        <h2>Hi, Admin Outlet!</h2>
+        <div class="hero-label">Cucian belum diambil</div>
+        <div class="hero-balance">{{ aktif }}<small class="after">order</small></div>
+    </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<section class="status-card" aria-label="Ringkasan status pesanan">
+    <a class="status-item" href="/pemesanan?tab=pesanan">
+        <span class="status-circle">{{ jumlah.baru }}</span>
+        <span class="status-label">Baru</span>
+    </a>
+    <a class="status-item" href="/pemesanan?tab=pesanan">
+        <span class="status-circle">{{ jumlah.proses }}</span>
+        <span class="status-label">Proses</span>
+    </a>
+    <a class="status-item" href="/serah_terima">
+        <span class="status-circle warn">{{ jumlah.siap }}</span>
+        <span class="status-label">Siap Diambil</span>
+    </a>
+    <a class="status-item" href="/laporan">
+        <span class="status-circle ok">{{ jumlah.selesai }}</span>
+        <span class="status-label">Sudah Diambil</span>
+    </a>
+</section>
+
+<section class="stat-row">
+    <div class="stat-card">
+        <div class="stat-title">Order Hari Ini {{ delta(order_persen) }}</div>
+        <div class="stat-value">{{ order_hari_ini }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-title">Item Masuk Hari Ini {{ delta(item_persen) }}</div>
+        <div class="stat-value">{{ item_hari_ini }}</div>
+    </div>
+</section>
+
+{% if perhatian.qc or perhatian.notif or perhatian.bermasalah or perhatian.lama or perhatian.penuh or perhatian.selisih or perhatian.tidak_lolos %}
+<div class="card perhatian">
+    <div class="card-head">
+        <h2>{{ icon('alert') }}Perlu Perhatian</h2>
+        <a class="link-more" href="/laporan">Buka laporan</a>
+    </div>
+    <ul>
+        {% if perhatian.qc %}<li><a href="/pemeriksaan"><strong>{{ perhatian.qc }}</strong> order menunggu pemeriksaan kualitas</a></li>{% endif %}
+        {% if perhatian.notif %}<li><a href="/notifikasi"><strong>{{ perhatian.notif }}</strong> notifikasi pengambilan belum dikirim</a></li>{% endif %}
+        {% if perhatian.tidak_lolos %}<li><strong>{{ perhatian.tidak_lolos }}</strong> pemeriksaan tidak lolos tercatat</li>{% endif %}
+        {% if perhatian.lama %}<li><strong>{{ perhatian.lama }}</strong> order tersimpan di rak {{ batas_lama }} hari atau lebih</li>{% endif %}
+        {% if perhatian.penuh %}<li><strong>{{ perhatian.penuh }}</strong> rak sudah penuh</li>{% endif %}
+        {% if perhatian.bermasalah %}<li><strong>{{ perhatian.bermasalah }}</strong> item masih bermasalah dan belum lolos pemeriksaan</li>{% endif %}
+        {% if perhatian.selisih %}<li><strong>{{ perhatian.selisih }}</strong> serah terima dengan selisih jumlah item</li>{% endif %}
+    </ul>
+</div>
+{% endif %}
+
+<section class="tiles" aria-label="Menu utama">
+    <a class="tile" href="/pemesanan">{{ icon('plus') }}Pemesanan Baru</a>
+    <a class="tile" href="/pemesanan?tab=pesanan">{{ icon('clipboard') }}Daftar Pesanan</a>
+    <a class="tile" href="/pemesanan?tab=pelanggan">{{ icon('users') }}Pelanggan</a>
+    <a class="tile purple" href="/pemeriksaan">{{ icon('clipboard') }}Pemeriksaan</a>
+    <a class="tile" href="/rak">{{ icon('grid') }}Rak</a>
+    <a class="tile orange" href="/notifikasi">{{ icon('bell') }}Notifikasi</a>
+    <a class="tile orange" href="/serah_terima">{{ icon('check') }}Serah Terima</a>
+    <a class="tile green" href="/laporan">{{ icon('chart') }}Laporan</a>
+</section>
+
+<section class="card">
+    <div class="card-head">
+        <h2>Pesanan Terbaru</h2>
+        <a class="link-more" href="/pemesanan?tab=pesanan">Lihat semua</a>
+    </div>
+    {% if terbaru %}
+    <ul class="recent">
+        {% for o in terbaru %}
+        <li>
+            <span class="avatar">{{ (o.nama or '?')[:1]|upper }}</span>
+            <div class="who">
+                <strong>{{ o.nama or o.id_pelanggan }}</strong>
+                <span>{{ o.id_order }} · {{ o.tanggal_masuk }}</span>
+            </div>
+            <div class="amount">
+                {{ o.jumlah_item }} item
+                <span class="badge {{ o.status_order|status_class }}">{{ o.status_order }}</span>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">Belum ada pesanan. Tekan tombol <strong>+</strong> di bawah untuk membuat pesanan pertama.</p>
+    {% endif %}
+</section>
+{% endblock %}

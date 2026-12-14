@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Label {{ kode }} - {{ outlet_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='label.css') }}">
+</head>
+<body>
+<div class="toolbar">
+    <a href="javascript:history.back()">&larr; Kembali</a>
+    <span>{{ items|length }} label · ukuran 60 × 70 mm</span>
+    <button type="button" onclick="window.print()">Cetak Label</button>
+</div>
+
+{% if not items %}
+<p class="kosong">Tidak ada item untuk kode <strong>{{ kode }}</strong>. Catat item pakaiannya terlebih dahulu.</p>
+{% endif %}
+
+<main class="sheet">
+    {% for i in items %}
+    <section class="label">
+        <div class="outlet">{{ outlet_name }}</div>
+        <div class="bc">{{ i.id_item|barcode }}</div>
+        <div class="kode">{{ i.id_item }}</div>
+        <div class="baris"><strong>{{ i.jenis }}</strong>{% if i.warna %} · {{ i.warna }}{% endif %}</div>
+        <div class="baris">{{ i.nama or '-' }}</div>
+        <div class="baris kecil">Order {{ i.id_order }} · Masuk {{ i.tanggal_masuk }}</div>
+        {% if i.kondisi_awal != 'Baik' %}<div class="peringatan">⚠ {{ i.kondisi_awal }}</div>{% endif %}
+    </section>
+    {% endfor %}
+</main>
+</body>
+</html>
